@@ -3,8 +3,26 @@
 import { useState } from "react"
 
 import { ChatInput } from "@/components/chat-input"
-import { getDebatiente, PIPO, RONDAS, useDebate } from "@/components/debate"
+import {
+  getParticipante,
+  MISTRI,
+  RONDAS,
+  useDebate,
+  type Participante,
+} from "@/components/debate"
 import { cn } from "@/lib/utils"
+
+const ALINEACION: Record<Participante["id"], string> = {
+  pipo: "self-start",
+  facundo: "self-end",
+  mistri: "self-center text-center",
+}
+
+const COLOR: Record<Participante["id"], string> = {
+  pipo: "text-amber-600",
+  facundo: "text-red-700",
+  mistri: "text-emerald-700",
+}
 
 export function Chat() {
   const { tema, intervenciones, turno, error, iniciar, detener } = useDebate()
@@ -32,24 +50,27 @@ export function Chat() {
         )}
 
         {intervenciones.map((intervencion, i) => {
-          const autor = getDebatiente(intervencion.autor)
+          const autor = getParticipante(intervencion.autor)
           return (
             <div
               key={i}
               className={cn(
                 "neumorphic-sm max-w-[80%] rounded-3xl px-5 py-3 whitespace-pre-wrap text-slate-700",
-                autor === PIPO ? "self-start" : "self-end"
+                ALINEACION[autor.id],
+                autor === MISTRI && "neumorphic-inset"
               )}
             >
               <span
                 className={cn(
                   "mb-1 block text-xs font-semibold",
-                  autor === PIPO ? "text-amber-600" : "text-red-700"
+                  COLOR[autor.id]
                 )}
               >
                 {autor.nombre} · {autor.modelo} ·{" "}
                 {intervencion.ronda === RONDAS
-                  ? "Epílogo"
+                  ? autor === MISTRI
+                    ? "Conclusión"
+                    : "Epílogo"
                   : `${intervencion.ronda}/${RONDAS}`}
               </span>
               {intervencion.content}
@@ -61,7 +82,7 @@ export function Chat() {
           <p
             className={cn(
               "px-5 text-slate-500",
-              turno.autor === PIPO ? "self-start" : "self-end"
+              ALINEACION[turno.autor.id]
             )}
           >
             {turno.autor.nombre} está pensando... ({turno.ronda}/{RONDAS})

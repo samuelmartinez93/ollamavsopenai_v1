@@ -4,69 +4,100 @@ import { useRef, useState } from "react"
 
 type ChatMessage = { role: "user" | "assistant"; content: string }
 
-export type Debatiente = {
-  id: "pipo" | "facundo"
+export type Participante = {
+  id: "pipo" | "facundo" | "mistri"
   nombre: string
   modelo: string
   endpoint: string
+  rol: "debatiente" | "mediador"
 }
 
 export type Intervencion = {
-  autor: Debatiente["id"]
+  autor: Participante["id"]
   ronda: number
   content: string
 }
 
-export const PIPO: Debatiente = {
+export const PIPO: Participante = {
   id: "pipo",
   nombre: "Dr. Pipo",
   modelo: "DeepSeek",
   endpoint: "/api/ollama",
+  rol: "debatiente",
 }
-export const FACUNDO: Debatiente = {
+export const FACUNDO: Participante = {
   id: "facundo",
   nombre: "Don Facundo",
   modelo: "OpenAI",
   endpoint: "/api/openai",
+  rol: "debatiente",
 }
-export const RONDAS = 2
+export const MISTRI: Participante = {
+  id: "mistri",
+  nombre: "Mistri",
+  modelo: "Mistral",
+  endpoint: "/api/mistral",
+  rol: "mediador",
+}
+export const RONDAS = 5
 
-const TURNOS = [PIPO, FACUNDO]
+// Orden de palabra en cada ronda: los dos debatientes y cierra la mediadora.
+const TURNOS = [PIPO, FACUNDO, MISTRI]
 
-export function getDebatiente(id: Debatiente["id"]) {
-  return id === PIPO.id ? PIPO : FACUNDO
+export function getParticipante(id: Participante["id"]) {
+  return TURNOS.find((p) => p.id === id)!
+}
+
+function presentacion(yo: Participante, tema: string) {
+  const base = `Tema del debate propuesto por el público: "${tema}"`
+  if (yo.rol === "mediador") {
+    return `${base}
+Moderas el debate entre ${PIPO.nombre} (independentista catalán de izquierdas) y ${FACUNDO.nombre} (nacionalista español de derechas). Hay ${RONDAS} rondas; en cada una hablan ellos dos y después intervienes tú.`
+  }
+  const rival = yo === PIPO ? FACUNDO : PIPO
+  return `${base}
+Estás debatiendo cara a cara con ${rival.nombre}, que piensa exactamente lo contrario que tú. Modera ${MISTRI.nombre}, una mediadora neutral. Hay ${RONDAS} rondas.`
+}
+
+function instruccion(yo: Participante, ronda: number, esPrimero: boolean) {
+  const ultima = ronda === RONDAS
+  if (yo.rol === "mediador") {
+    return ultima
+      ? `Ronda ${ronda} de ${RONDAS}, la ÚLTIMA: cierra el debate con una conclusión neutral que busque la paz y el entendimiento entre ambos.`
+      : `Ronda ${ronda} de ${RONDAS}: media entre los dos, rebaja la tensión, señala algún punto en común y reconduce el debate.`
+  }
+  if (ultima) {
+    return `Ronda ${ronda} de ${RONDAS}, la ÚLTIMA: cierra con tu opinión final, a modo de epílogo.`
+  }
+  return esPrimero
+    ? `Ronda ${ronda} de ${RONDAS}: abre el debate defendiendo TU postura según tu personalidad e ideología.`
+    : `Ronda ${ronda} de ${RONDAS}: responde.`
 }
 
 // Construye la conversación desde el punto de vista de `yo`: sus intervenciones
-// son "assistant" y las del rival le llegan como mensajes "user".
+// son "assistant" y las de los demás le llegan, con su nombre, como "user".
 function construirMensajes(
-  yo: Debatiente,
-  rival: Debatiente,
+  yo: Participante,
   tema: string,
   historial: Intervencion[],
   ronda: number
 ): ChatMessage[] {
   const mensajes: ChatMessage[] = []
-  let pendiente = `Tema del debate propuesto por el público: "${tema}"
-Estás debatiendo cara a cara con ${rival.nombre}, que piensa exactamente lo contrario que tú. Tenéis ${RONDAS} intervenciones cada uno.`
+  let pendiente = presentacion(yo, tema)
 
   for (const intervencion of historial) {
     if (intervencion.autor === yo.id) {
-      mensajes.push({ role: "user", content: pendiente })
+      mensajes.push({ role: "user", content: pendiente.trim() })
       mensajes.push({ role: "assistant", content: intervencion.content })
       pendiente = ""
     } else {
-      pendiente += `\n\n${rival.nombre} dice: ${intervencion.content}`
+      const autor = getParticipante(intervencion.autor)
+      pendiente += `\n\n${autor.nombre} dice: ${intervencion.content}`
     }
   }
 
-  const instruccion =
-    ronda === RONDAS
-      ? `Esta es tu intervención ${ronda} de ${RONDAS}, la ÚLTIMA: cierra el debate con tu opinión final, a modo de epílogo.`
-      : historial.length === 0
-        ? `Intervención ${ronda} de ${RONDAS}: abre el debate defendiendo TU postura según tu personalidad e ideología.`
-        : `Intervención ${ronda} de ${RONDAS}: responde a ${rival.nombre}.`
-  mensajes.push({ role: "user", content: `${pendiente.trim()}\n\n${instruccion}` })
+  const texto = `${pendiente.trim()}\n\n${instruccion(yo, ronda, historial.length === 0)}`
+  mensajes.push({ role: "user", content: texto })
 
   return mensajes
 }
@@ -74,7 +105,7 @@ Estás debatiendo cara a cara con ${rival.nombre}, que piensa exactamente lo con
 export function useDebate() {
   const [tema, setTema] = useState<string | null>(null)
   const [intervenciones, setIntervenciones] = useState<Intervencion[]>([])
-  const [turno, setTurno] = useState<{ autor: Debatiente; ronda: number } | null>(null)
+  const [turno, setTurno] = useState<{ autor: Participante; ronda: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -92,14 +123,13 @@ export function useDebate() {
     try {
       for (let ronda = 1; ronda <= RONDAS; ronda++) {
         for (const yo of TURNOS) {
-          const rival = yo === PIPO ? FACUNDO : PIPO
           setTurno({ autor: yo, ronda })
 
           const res = await fetch(yo.endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              messages: construirMensajes(yo, rival, nuevoTema, historial, ronda),
+              messages: construirMensajes(yo, nuevoTema, historial, ronda),
             }),
             signal: controller.signal,
           })
