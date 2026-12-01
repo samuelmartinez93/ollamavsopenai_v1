@@ -2,13 +2,13 @@
 
 import { useRef, useState } from "react"
 
-type ChatMessage = { role: "user" | "assistant"; content: string }
+import { streamReply, type ChatMessage, type Provider } from "@/lib/stream-reply"
 
 export type Participante = {
   id: "pipo" | "facundo" | "mistri"
   nombre: string
   modelo: string
-  endpoint: string
+  provider: Provider
   rol: "debatiente" | "mediador"
 }
 
@@ -22,21 +22,21 @@ export const PIPO: Participante = {
   id: "pipo",
   nombre: "Dr. Pipo",
   modelo: "DeepSeek",
-  endpoint: "/api/ollama",
+  provider: "ollama",
   rol: "debatiente",
 }
 export const FACUNDO: Participante = {
   id: "facundo",
   nombre: "Don Facundo",
   modelo: "OpenAI",
-  endpoint: "/api/openai",
+  provider: "openai",
   rol: "debatiente",
 }
 export const MISTRI: Participante = {
   id: "mistri",
   nombre: "Mistri",
   modelo: "Mistral",
-  endpoint: "/api/mistral",
+  provider: "mistral",
   rol: "mediador",
 }
 export const RONDAS = 5
@@ -105,7 +105,11 @@ function construirMensajes(
 export function useDebate() {
   const [tema, setTema] = useState<string | null>(null)
   const [intervenciones, setIntervenciones] = useState<Intervencion[]>([])
-  const [turno, setTurno] = useState<{ autor: Participante; ronda: number } | null>(null)
+  const [turno, setTurno] = useState<{
+    autor: Participante
+    ronda: number
+    texto: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -123,23 +127,26 @@ export function useDebate() {
     try {
       for (let ronda = 1; ronda <= RONDAS; ronda++) {
         for (const yo of TURNOS) {
-          setTurno({ autor: yo, ronda })
+          let texto = ""
+          setTurno({ autor: yo, ronda, texto })
 
-          const res = await fetch(yo.endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              messages: construirMensajes(yo, nuevoTema, historial, ronda),
-            }),
-            signal: controller.signal,
-          })
-          const data = await res.json()
-          if (!res.ok) throw new Error(`${yo.nombre}: ${data.error ?? "Error desconocido"}`)
+          try {
+            for await (const trozo of streamReply(
+              yo.provider,
+              construirMensajes(yo, nuevoTema, historial, ronda),
+              controller.signal
+            )) {
+              texto += trozo
+              setTurno({ autor: yo, ronda, texto })
+            }
+          } catch (err) {
+            if (controller.signal.aborted) throw err
+            throw new Error(
+              `${yo.nombre}: ${err instanceof Error ? err.message : String(err)}`
+            )
+          }
 
-          historial = [
-            ...historial,
-            { autor: yo.id, ronda, content: data.message.content.trim() },
-          ]
+          historial = [...historial, { autor: yo.id, ronda, content: texto.trim() }]
           setIntervenciones(historial)
         }
       }

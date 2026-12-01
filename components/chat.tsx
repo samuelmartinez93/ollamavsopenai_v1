@@ -78,7 +78,27 @@ export function Chat() {
           )
         })}
 
-        {turno && (
+        {turno?.texto && (
+          <div
+            className={cn(
+              "neumorphic-sm max-w-[80%] rounded-3xl px-5 py-3 whitespace-pre-wrap text-slate-700",
+              ALINEACION[turno.autor.id],
+              turno.autor === MISTRI && "neumorphic-inset"
+            )}
+          >
+            <span
+              className={cn(
+                "mb-1 block text-xs font-semibold",
+                COLOR[turno.autor.id]
+              )}
+            >
+              {turno.autor.nombre} · {turno.autor.modelo} · escribiendo...
+            </span>
+            {turno.texto.trimStart()}
+          </div>
+        )}
+
+        {turno && !turno.texto && (
           <p
             className={cn(
               "px-5 text-slate-500",
