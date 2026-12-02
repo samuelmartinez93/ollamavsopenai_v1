@@ -1,16 +1,14 @@
+import { aplicarEstilo } from "@/lib/estilos"
+import { leerPeticion } from "@/lib/peticion"
 import { personalidad2 } from "@/lib/personalidad2"
-
-type ChatMessage = { role: "user" | "assistant" | "system"; content: string }
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY
 const OPENAI_MODEL = process.env.OPENAI_MODEL ?? "gpt-5.4-mini"
 
 export async function POST(request: Request) {
-  const { messages } = (await request.json()) as { messages?: ChatMessage[] }
-
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return Response.json({ error: "Faltan los mensajes" }, { status: 400 })
-  }
+  const peticion = await leerPeticion(request)
+  if (peticion instanceof Response) return peticion
+  const { messages, estilo } = peticion
 
   if (!OPENAI_API_KEY) {
     return Response.json(
@@ -29,7 +27,10 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: OPENAI_MODEL,
         messages: [
-          { role: "system", content: personalidad2.systemPrompt },
+          {
+            role: "system",
+            content: aplicarEstilo(personalidad2.systemPrompt, estilo),
+          },
           ...messages,
         ],
       }),
@@ -44,7 +45,10 @@ export async function POST(request: Request) {
     }
 
     const data = await res.json()
-    return Response.json({ message: data.choices[0].message, model: OPENAI_MODEL })
+    return Response.json({
+      message: data.choices[0].message,
+      model: OPENAI_MODEL,
+    })
   } catch {
     return Response.json(
       { error: "No se pudo conectar con OpenAI" },

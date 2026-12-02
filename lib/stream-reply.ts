@@ -1,10 +1,15 @@
-import { personalidad1 } from "@/lib/personalidad1"
+import type { EstiloId } from "@/lib/estilos"
+import { personalidad3 } from "@/lib/personalidad3"
 
 export type ChatMessage = { role: "user" | "assistant"; content: string }
 
-// "ollama": el navegador llama directamente al Ollama del ordenador del usuario.
-// "openai" y "mistral": pasan por las rutas del servidor, que guardan las API keys.
+// "ollama": el navegador llama directamente al Ollama del ordenador del usuario
+// (DeepSeek, la moderadora). "openai" y "mistral": pasan por las rutas del
+// servidor, que guardan las API keys y aplican la personalidad elegida.
 export type Provider = "ollama" | "openai" | "mistral"
+
+// DeepSeek manda por separado su razonamiento y su respuesta.
+export type Trozo = { tipo: "razonamiento" | "texto"; texto: string }
 
 // Se leen de forma literal para que Next.js las incruste en el bundle al hacer build.
 const OLLAMA_URL = (
@@ -20,19 +25,20 @@ const SERVER_ENDPOINT: Record<Exclude<Provider, "ollama">, string> = {
 export async function* streamReply(
   provider: Provider,
   messages: ChatMessage[],
-  signal?: AbortSignal
-): AsyncGenerator<string> {
+  { signal, estilo }: { signal?: AbortSignal; estilo?: EstiloId } = {}
+): AsyncGenerator<Trozo> {
   if (provider === "ollama") {
     yield* streamOllama(messages, signal)
   } else {
-    yield* fetchServer(SERVER_ENDPOINT[provider], messages, signal)
+    if (!estilo) throw new Error(`Falta la personalidad para ${provider}`)
+    yield* fetchServer(SERVER_ENDPOINT[provider], messages, estilo, signal)
   }
 }
 
 async function* streamOllama(
   messages: ChatMessage[],
   signal?: AbortSignal
-): AsyncGenerator<string> {
+): AsyncGenerator<Trozo> {
   let res: Response
   try {
     res = await fetch(`${OLLAMA_URL}/api/chat`, {
@@ -41,10 +47,12 @@ async function* streamOllama(
       body: JSON.stringify({
         model: OLLAMA_MODEL,
         messages: [
-          { role: "system", content: personalidad1.systemPrompt },
+          { role: "system", content: personalidad3.systemPrompt },
           ...messages,
         ],
         stream: true,
+        // deepseek-r1 razona antes de responder; lo pedimos aparte para enseñarlo.
+        think: true,
       }),
       signal,
     })
@@ -83,42 +91,44 @@ async function* streamOllama(
 
       const lineas = buffer.split("\n")
       buffer = lineas.pop() ?? ""
-      for (const linea of lineas) {
-        const texto = parseLinea(linea)
-        if (texto) yield texto
-      }
+      for (const linea of lineas) yield* parseLinea(linea)
     }
-    const texto = parseLinea(buffer)
-    if (texto) yield texto
+    yield* parseLinea(buffer)
   } finally {
     reader.releaseLock()
   }
 }
 
-function parseLinea(linea: string): string | undefined {
-  if (!linea.trim()) return undefined
+function* parseLinea(linea: string): Generator<Trozo> {
+  if (!linea.trim()) return
   const data = JSON.parse(linea) as {
-    message?: { content?: string }
+    message?: { content?: string; thinking?: string }
     error?: string
   }
   if (data.error) throw new Error(`Ollama: ${data.error}`)
-  // deepseek-r1 puede mandar su razonamiento en message.thinking; solo mostramos content.
-  return data.message?.content
+  if (data.message?.thinking) {
+    yield { tipo: "razonamiento", texto: data.message.thinking }
+  }
+  if (data.message?.content) {
+    yield { tipo: "texto", texto: data.message.content }
+  }
 }
 
 async function* fetchServer(
   endpoint: string,
   messages: ChatMessage[],
+  estilo: EstiloId,
   signal?: AbortSignal
-): AsyncGenerator<string> {
+): AsyncGenerator<Trozo> {
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    // Solo mandamos el identificador: el servidor aplica sus instrucciones.
+    body: JSON.stringify({ messages, estilo }),
     signal,
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error ?? "Error desconocido")
   // Estas rutas no hacen streaming: devolvemos la respuesta entera de una vez.
-  yield data.message.content as string
+  yield { tipo: "texto", texto: data.message.content as string }
 }

@@ -1,6 +1,6 @@
-import { personalidad3 } from "@/lib/personalidad3"
-
-type ChatMessage = { role: "user" | "assistant" | "system"; content: string }
+import { aplicarEstilo } from "@/lib/estilos"
+import { leerPeticion, type ChatMessage } from "@/lib/peticion"
+import { personalidad1 } from "@/lib/personalidad1"
 
 // "ollama" = Mistral en local, gratis. "api" = API de pago de Mistral.
 const MISTRAL_PROVIDER = process.env.MISTRAL_PROVIDER ?? "ollama"
@@ -17,7 +17,11 @@ async function chatOllama(messages: ChatMessage[]) {
     res = await fetch(`${OLLAMA_URL}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MISTRAL_OLLAMA_MODEL, messages, stream: false }),
+      body: JSON.stringify({
+        model: MISTRAL_OLLAMA_MODEL,
+        messages,
+        stream: false,
+      }),
     })
   } catch {
     return Response.json(
@@ -72,18 +76,23 @@ async function chatApi(messages: ChatMessage[]) {
   }
 
   const data = await res.json()
-  return Response.json({ message: data.choices[0].message, model: MISTRAL_MODEL })
+  return Response.json({
+    message: data.choices[0].message,
+    model: MISTRAL_MODEL,
+  })
 }
 
 export async function POST(request: Request) {
-  const { messages } = (await request.json()) as { messages?: ChatMessage[] }
+  const peticion = await leerPeticion(request)
+  if (peticion instanceof Response) return peticion
+  const { messages, estilo } = peticion
 
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return Response.json({ error: "Faltan los mensajes" }, { status: 400 })
-  }
-
+  // Mistral es Dr. Pipo, con la personalidad que haya elegido el usuario.
   const conPersonalidad: ChatMessage[] = [
-    { role: "system", content: personalidad3.systemPrompt },
+    {
+      role: "system",
+      content: aplicarEstilo(personalidad1.systemPrompt, estilo),
+    },
     ...messages,
   ]
 
