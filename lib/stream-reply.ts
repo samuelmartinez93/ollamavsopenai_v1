@@ -4,7 +4,7 @@ import { personalidad3 } from "@/lib/personalidad3"
 export type ChatMessage = { role: "user" | "assistant"; content: string }
 
 // "ollama": el navegador llama directamente al Ollama del ordenador del usuario
-// (DeepSeek, la moderadora). "openai" y "mistral": pasan por las rutas del
+// (DeepSeek, el moderador). "openai" y "mistral": pasan por las rutas del
 // servidor, que guardan las API keys y aplican la personalidad elegida.
 export type Provider = "ollama" | "openai" | "mistral"
 

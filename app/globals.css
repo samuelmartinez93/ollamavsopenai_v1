@@ -139,11 +139,131 @@
     --neu-accent: #6d5bd0;
   }
 
-  /* Tarjeta principal: relieve grande y degradado lavanda → rosa. */
+  /*
+   * Fondo de toda la web con aire de Macintosh clásico, en la misma paleta
+   * lavanda: un degradado que se desplaza muy despacio, la trama de puntos de
+   * 1 bit del escritorio del Mac original, líneas de monitor CRT, una franja de
+   * refresco que barre la pantalla y halos con los colores del logo arcoíris de
+   * Apple en versión pastel. Todo muy tenue para no distraer del debate.
+   */
+  .fondo-retro {
+    position: relative;
+    isolation: isolate;
+    /* clip y no hidden: así no es un contenedor desplazable y nada lo mueve. */
+    overflow: clip;
+    background: linear-gradient(
+      120deg,
+      #eeedf6 0%,
+      #e7e0fb 25%,
+      #f5e5f3 50%,
+      #e4e8fb 75%,
+      #eeedf6 100%
+    );
+    background-size: 400% 400%;
+    animation: fondo-deriva 40s ease-in-out infinite;
+  }
+
+  /* Trama de puntos de 1 bit + líneas de CRT que bajan lentamente. */
+  .fondo-retro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgba(90, 70, 160, 0.045) 0 1px,
+        transparent 1px 3px
+      ),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%237e70b8' fill-opacity='0.16'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%237e70b8' fill-opacity='0.16'/%3E%3C/svg%3E");
+    background-size:
+      auto,
+      4px 4px;
+    animation: fondo-escaneo 24s linear infinite;
+  }
+
+  /* Halos con los seis colores del logo arcoíris de Apple, en pastel. */
+  .fondo-retro::after {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 12% 18%, rgba(143, 211, 132, 0.28), transparent 32%),
+      radial-gradient(circle at 30% 85%, rgba(246, 214, 120, 0.26), transparent 30%),
+      radial-gradient(circle at 88% 78%, rgba(246, 178, 120, 0.24), transparent 30%),
+      radial-gradient(circle at 70% 12%, rgba(238, 140, 160, 0.24), transparent 30%),
+      radial-gradient(circle at 92% 40%, rgba(178, 140, 232, 0.3), transparent 34%),
+      radial-gradient(circle at 8% 55%, rgba(130, 176, 236, 0.28), transparent 32%);
+    filter: blur(30px);
+    animation: fondo-flotar 60s ease-in-out infinite alternate;
+  }
+
+  /* Franja de luz que recorre la pantalla de arriba abajo, como un CRT. */
+  .fondo-barrido {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.35) 50%,
+      transparent 100%
+    );
+    background-size: 100% 18%;
+    background-repeat: no-repeat;
+    animation: fondo-barrido 9s linear infinite;
+  }
+
+  @keyframes fondo-deriva {
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+  @keyframes fondo-escaneo {
+    to {
+      background-position:
+        0 300px,
+        0 0;
+    }
+  }
+  @keyframes fondo-flotar {
+    to {
+      transform: translate(4%, -3%) rotate(6deg) scale(1.05);
+    }
+  }
+  @keyframes fondo-barrido {
+    from {
+      background-position: 0 -20%;
+    }
+    to {
+      background-position: 0 120%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fondo-retro,
+    .fondo-retro::before,
+    .fondo-retro::after,
+    .fondo-barrido {
+      animation: none;
+    }
+  }
+
+  /*
+   * Tarjeta principal: relieve grande y degradado lavanda → rosa. Además del
+   * par de sombras neumórficas lleva un brillo interior en el borde superior y
+   * un halo violeta muy suave por debajo, que la despega del fondo.
+   */
   .neumorphic {
     background: linear-gradient(135deg, #e4defb 0%, #ece3fa 45%, #f6e0f1 100%);
     border: 1px solid rgba(255, 255, 255, 0.75);
     box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -1px 0 rgba(126, 112, 184, 0.12),
+      0 28px 60px -24px rgba(109, 91, 208, 0.35),
       22px 22px 48px rgba(126, 112, 184, 0.3),
       -22px -22px 48px var(--neu-light);
   }

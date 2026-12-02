@@ -87,7 +87,7 @@ export async function POST(request: Request) {
   if (peticion instanceof Response) return peticion
   const { messages, estilo } = peticion
 
-  // Mistral es Dr. Pipo, con la personalidad que haya elegido el usuario.
+  // Mistral es Dr. Mistri, con la personalidad que haya elegido el usuario.
   const conPersonalidad: ChatMessage[] = [
     {
       role: "system",

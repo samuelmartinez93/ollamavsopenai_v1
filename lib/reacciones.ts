@@ -45,12 +45,12 @@ export function reaccionPara({
   tipo,
   content,
 }: {
-  rol: "debatiente" | "moderadora"
+  rol: "debatiente" | "moderador"
   tipo: "intervencion" | "moderacion" | "sintesis"
   content: string
 }): BoopFaceAction {
   if (tipo === "sintesis") return "bow"
-  return rol === "moderadora"
+  return rol === "moderador"
     ? elegir(content, MODERADORA, "affirm")
     : elegir(content, DEBATIENTE, "smug")
 }
@@ -71,9 +71,9 @@ const RESPUESTA: Partial<Record<BoopFaceAction, BoopFaceAction>> = {
 
 export function reaccionAlEscuchar(
   reaccionDelQueHabla: BoopFaceAction,
-  rolDelQueEscucha: "debatiente" | "moderadora"
+  rolDelQueEscucha: "debatiente" | "moderador"
 ): BoopFaceAction {
-  if (rolDelQueEscucha === "moderadora") {
+  if (rolDelQueEscucha === "moderador") {
     return reaccionDelQueHabla === "bow" ? "bow" : "inspect"
   }
   return RESPUESTA[reaccionDelQueHabla] ?? "observe"
@@ -92,7 +92,7 @@ const ACTITUD: Record<EstiloId, BoopFaceAction> = {
   conciliadora: "bow",
 }
 
-// La moderadora no tiene personalidad: observa el debate.
+// El moderador no tiene personalidad: observa el debate.
 export function actitudDe(estilo: EstiloId | undefined): BoopFaceAction {
   return estilo ? ACTITUD[estilo] : "observe"
 }

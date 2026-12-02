@@ -10,16 +10,16 @@ import {
 } from "@/lib/stream-reply"
 
 export type Participante = {
-  id: "pipo" | "facundo" | "mistri"
+  id: "mistral" | "openai" | "deepseek"
   nombre: string
   modelo: string
   provider: Provider
-  rol: "debatiente" | "moderadora"
+  rol: "debatiente" | "moderador"
   // Skin de su avatar de BoopFace (https://boopface.com).
   skin: number
 }
 
-export type Debatiente = "pipo" | "facundo"
+export type Debatiente = "mistral" | "openai"
 
 export type TipoTurno = "intervencion" | "moderacion" | "sintesis"
 
@@ -40,31 +40,31 @@ export type ConfigDebate = {
   estilos: Record<Debatiente, EstiloId[]>
 }
 
-export const PIPO: Participante = {
-  id: "pipo",
-  nombre: "Dr. Pipo",
+export const MISTRAL: Participante = {
+  id: "mistral",
+  nombre: "Dr. Mistri",
   modelo: "Mistral",
   provider: "mistral",
   rol: "debatiente",
   skin: 1102, // Wood · Oak
 }
-export const FACUNDO: Participante = {
-  id: "facundo",
-  nombre: "Don Facundo",
+export const OPENAI: Participante = {
+  id: "openai",
+  nombre: "Ailvaro",
   modelo: "OpenAI",
   provider: "openai",
   rol: "debatiente",
   skin: 1401, // Fabric · Denim
 }
-export const MISTRI: Participante = {
-  id: "mistri",
-  nombre: "Mistri",
+export const DEEPSEEK: Participante = {
+  id: "deepseek",
+  nombre: "David Seco",
   modelo: "DeepSeek",
   provider: "ollama",
-  rol: "moderadora",
+  rol: "moderador",
   skin: 1606, // Nature · Galaxy
 }
-export const PARTICIPANTES = [PIPO, FACUNDO, MISTRI]
+export const PARTICIPANTES = [MISTRAL, OPENAI, DEEPSEEK]
 export const RONDAS = 3
 
 type Paso = { autor: Participante; ronda: number; tipo: TipoTurno }
@@ -73,10 +73,10 @@ type Paso = { autor: Participante; ronda: number; tipo: TipoTurno }
 // Su última intervención es la síntesis final.
 const PLAN: Paso[] = Array.from({ length: RONDAS }, (_, i) => i + 1).flatMap(
   (ronda): Paso[] => [
-    { autor: PIPO, ronda, tipo: "intervencion" },
-    { autor: FACUNDO, ronda, tipo: "intervencion" },
+    { autor: MISTRAL, ronda, tipo: "intervencion" },
+    { autor: OPENAI, ronda, tipo: "intervencion" },
     {
-      autor: MISTRI,
+      autor: DEEPSEEK,
       ronda,
       tipo: ronda === RONDAS ? "sintesis" : "moderacion",
     },
@@ -118,17 +118,17 @@ export function getParticipante(id: Participante["id"]) {
 }
 
 const DESCRIPCION: Record<Debatiente, string> = {
-  pipo: "independentista catalán de izquierdas",
-  facundo: "nacionalista español de derechas",
+  mistral: "independentista catalán de izquierdas",
+  openai: "nacionalista español de derechas",
 }
 
 // --- Mensajes para los debatientes -----------------------------------------
 
 function presentacion(yo: Participante, config: ConfigDebate) {
-  const rival = yo === PIPO ? FACUNDO : PIPO
+  const rival = yo === MISTRAL ? OPENAI : MISTRAL
   return `Tema del debate propuesto por el público: "${config.tema}"
-Estás debatiendo cara a cara con ${rival.nombre}, que piensa lo contrario que tú. Modera ${MISTRI.nombre}, una moderadora neutral. Hay ${RONDAS} rondas.
-Habla solo como ${yo.nombre}: no escribas las intervenciones de ${rival.nombre} ni de ${MISTRI.nombre}.`
+Estás debatiendo cara a cara con ${rival.nombre}, que piensa lo contrario que tú. Modera ${DEEPSEEK.nombre}, un moderador neutral. Hay ${RONDAS} rondas.
+Habla solo como ${yo.nombre}: no escribas las intervenciones de ${rival.nombre} ni de ${DEEPSEEK.nombre}.`
 }
 
 function instruccion(
@@ -171,7 +171,7 @@ function mensajesDebatiente(
     } else {
       const autor = getParticipante(intervencion.autor)
       const etiqueta =
-        autor === MISTRI ? `${autor.nombre} (moderadora)` : autor.nombre
+        autor === DEEPSEEK ? `${autor.nombre} (moderador)` : autor.nombre
       pendiente += `\n\n${etiqueta} dice: ${intervencion.content}`
     }
   }
@@ -182,17 +182,17 @@ function mensajesDebatiente(
   return mensajes
 }
 
-// --- Mensajes para la moderadora --------------------------------------------
+// --- Mensajes para el moderador --------------------------------------------
 
-// A la moderadora le damos el debate como una transcripción cerrada dentro de un
+// A el moderador le damos el debate como una transcripción cerrada dentro de un
 // único mensaje, en lugar de como conversación: así no se confunde de papel ni
 // se pone a continuar el diálogo como si fuera uno de los debatientes.
-function mensajesModeradora(
+function mensajesModerador(
   config: ConfigDebate,
   historial: Intervencion[],
   paso: Paso
 ): ChatMessage[] {
-  const participantes = ([PIPO, FACUNDO] as const)
+  const participantes = ([MISTRAL, OPENAI] as const)
     .map((p) => {
       const id = p.id as Debatiente
       const estilos = [...new Set(config.estilos[id])].map((e) => {
@@ -209,7 +209,7 @@ function mensajesModeradora(
     .map((i) => {
       const autor = getParticipante(i.autor)
       const nombre =
-        autor === MISTRI
+        autor === DEEPSEEK
           ? `${autor.nombre} (tú)`
           : `${autor.nombre} (${getEstilo(i.estilo!).nombre.toLowerCase()})`
       return `[Ronda ${i.ronda}] ${nombre}: ${i.content}`
@@ -232,7 +232,7 @@ CUESTIÓN ABIERTA:
 
 Participantes:
 ${participantes}
-Tú eres ${MISTRI.nombre}, la moderadora neutral. No participas en el debate.
+Tú eres ${DEEPSEEK.nombre}, el moderador neutral. No participas en el debate.
 
 TRANSCRIPCIÓN DEL DEBATE (solo para que la leas; no la continúes):
 ${transcripcion}
@@ -241,7 +241,7 @@ FIN DE LA TRANSCRIPCIÓN
 TU TAREA:
 ${tarea}
 
-Recuerda: escribe solo como moderadora y solo sobre el tema. No escribas como ${PIPO.nombre} ni como ${FACUNDO.nombre}, no imites su tono, no insultes, no des tu opinión ni tomes partido, y no empieces con tu nombre.`
+Recuerda: escribe solo como moderador y solo sobre el tema. No escribas como ${MISTRAL.nombre} ni como ${OPENAI.nombre}, no imites su tono, no insultes, no des tu opinión ni tomes partido, y no empieces con tu nombre.`
 
   return [{ role: "user", content: contenido }]
 }
@@ -417,8 +417,8 @@ export function useDebate() {
         })
 
         const mensajes =
-          autor.rol === "moderadora"
-            ? mensajesModeradora(cfg, historial, PLAN[paso])
+          autor.rol === "moderador"
+            ? mensajesModerador(cfg, historial, PLAN[paso])
             : mensajesDebatiente(autor, cfg, historial, ronda)
 
         try {

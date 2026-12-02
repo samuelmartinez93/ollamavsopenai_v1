@@ -14,12 +14,12 @@ import {
 import { Avatar, type EstadoAvatar } from "@/components/avatar"
 import { ChatInput } from "@/components/chat-input"
 import {
-  FACUNDO,
+  OPENAI,
   getParticipante,
-  MISTRI,
+  DEEPSEEK,
   PARTICIPANTES,
   parsearSintesis,
-  PIPO,
+  MISTRAL,
   planificarEstilos,
   RONDAS,
   TOTAL_TURNOS,
@@ -46,9 +46,9 @@ const SIN_GESTO: Gesto = { accion: null, clave: "", retraso: 0 }
 // Cada cuánto repite cada avatar su actitud. Son distintos para que no se
 // muevan todos a la vez.
 const CICLO_MS: Record<Participante["id"], number> = {
-  pipo: 6500,
-  facundo: 7300,
-  mistri: 8100,
+  mistral: 6500,
+  openai: 7300,
+  deepseek: 8100,
 }
 // Mientras escribe, el gesto de su personalidad sale más a menudo.
 const CICLO_ESCRIBIENDO_MS = 3500
@@ -63,9 +63,9 @@ function reaccionDe(i: Intervencion) {
 
 // Colores a juego con la skin de cada avatar.
 const COLOR: Record<Participante["id"], string> = {
-  pipo: "text-amber-800",
-  facundo: "text-blue-800",
-  mistri: "text-violet-700",
+  mistral: "text-amber-800",
+  openai: "text-blue-800",
+  deepseek: "text-violet-700",
 }
 
 type Filtro = "todos" | Participante["id"]
@@ -84,8 +84,8 @@ export function Chat() {
   } = useDebate()
 
   const [input, setInput] = useState("")
-  const [estiloPipo, setEstiloPipo] = useState<EstiloId>("esceptica")
-  const [estiloFacundo, setEstiloFacundo] = useState<EstiloId>("estratega")
+  const [estiloMistral, setEstiloMistral] = useState<EstiloId>("esceptica")
+  const [estiloOpenai, setEstiloOpenai] = useState<EstiloId>("estratega")
   const [rotar, setRotar] = useState(true)
 
   // null = seguir siempre el último turno recibido.
@@ -155,8 +155,19 @@ export function Chat() {
   // Todos los turnos se ven en una sola lista; navegar o reproducir solo marca
   // el turno actual y lo lleva a la vista.
   const actualRef = useRef<HTMLDivElement>(null)
+  const debateRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    actualRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    // No usamos scrollIntoView: desplaza también los contenedores de fuera
+    // (incluida la página) y la tarjeta entera se movía hacia arriba.
+    const panel = debateRef.current
+    const actual = actualRef.current
+    if (!panel || !actual) return
+    const arriba =
+      actual.getBoundingClientRect().top -
+      panel.getBoundingClientRect().top +
+      panel.scrollTop -
+      16
+    panel.scrollTo({ top: Math.max(arriba, 0), behavior: "smooth" })
   }, [posicion, filtro])
 
   function irA(nueva: number) {
@@ -204,8 +215,8 @@ export function Chat() {
     iniciar({
       tema,
       estilos: {
-        pipo: planificarEstilos(estiloPipo, rotar),
-        facundo: planificarEstilos(estiloFacundo, rotar),
+        mistral: planificarEstilos(estiloMistral, rotar),
+        openai: planificarEstilos(estiloOpenai, rotar),
       },
     })
   }
@@ -292,15 +303,16 @@ export function Chat() {
       </header>
 
       <section
+        ref={debateRef}
         aria-label="Debate"
         className="neumorphic-inset flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto rounded-3xl px-3 pt-4 pb-6 sm:px-4"
       >
         {!config && (
           <p className="m-auto max-w-sm py-6 text-center text-slate-600">
             Elige cómo argumenta cada participante y propón una pregunta.{" "}
-            {PIPO.nombre} ({PIPO.modelo}) y {FACUNDO.nombre} ({FACUNDO.modelo})
-            debatirán {RONDAS} rondas y {MISTRI.nombre} ({MISTRI.modelo})
-            moderará y sacará las conclusiones.
+            {MISTRAL.nombre} ({MISTRAL.modelo}) y {OPENAI.nombre} (
+            {OPENAI.modelo}) debatirán {RONDAS} rondas y {DEEPSEEK.nombre} (
+            {DEEPSEEK.modelo}) moderará y sacará las conclusiones.
           </p>
         )}
 
@@ -436,19 +448,19 @@ export function Chat() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
             <EstiloSelect
-              id="estilo-pipo"
-              etiqueta={`${PIPO.nombre} · ${PIPO.modelo}`}
-              color={COLOR.pipo}
-              value={estiloPipo}
-              onChange={setEstiloPipo}
+              id="estilo-mistral"
+              etiqueta={`${MISTRAL.nombre} · ${MISTRAL.modelo}`}
+              color={COLOR.mistral}
+              value={estiloMistral}
+              onChange={setEstiloMistral}
               disabled={generando}
             />
             <EstiloSelect
-              id="estilo-facundo"
-              etiqueta={`${FACUNDO.nombre} · ${FACUNDO.modelo}`}
-              color={COLOR.facundo}
-              value={estiloFacundo}
-              onChange={setEstiloFacundo}
+              id="estilo-openai"
+              etiqueta={`${OPENAI.nombre} · ${OPENAI.modelo}`}
+              color={COLOR.openai}
+              value={estiloOpenai}
+              onChange={setEstiloOpenai}
               disabled={generando}
             />
           </div>
@@ -487,8 +499,8 @@ function useTamanoAvatar() {
   return ancha ? AVATAR_GRANDE : AVATAR_PEQUENO
 }
 
-// Burbuja con el avatar de quien habla al lado: Dr. Pipo a la izquierda,
-// Don Facundo a la derecha y la moderadora en el centro.
+// Burbuja con el avatar de quien habla al lado: Dr. Mistri a la izquierda,
+// Ailvaro a la derecha y el moderador en el centro.
 function FilaConAvatar({
   autor,
   gesto = SIN_GESTO,
@@ -511,11 +523,11 @@ function FilaConAvatar({
   return (
     <div
       className={cn(
-        "flex animate-in items-end gap-6 duration-500 fade-in slide-in-from-bottom-3",
+        "flex animate-in items-end gap-5 duration-500 fade-in slide-in-from-bottom-3",
         ancha ? "w-full" : "max-w-[min(90%,52rem)]",
-        autor === PIPO && "self-start",
-        autor === FACUNDO && "flex-row-reverse self-end",
-        autor === MISTRI && "self-center",
+        autor === MISTRAL && "self-start",
+        autor === OPENAI && "flex-row-reverse self-end",
+        autor === DEEPSEEK && "self-center",
         className
       )}
       {...props}
@@ -559,21 +571,29 @@ function Cabecera({
   autor,
   intervencion,
   cambioEstilo,
+  claro,
 }: {
   autor: Participante
   intervencion: Pick<Intervencion, "ronda" | "tipo" | "estilo">
   cambioEstilo?: boolean
+  // Texto claro para el bocadillo oscuro del moderador.
+  claro?: boolean
 }) {
   const papel = intervencion.estilo
     ? getEstilo(intervencion.estilo).nombre
-    : "Moderadora"
+    : "Moderador"
   const momento =
     intervencion.tipo === "sintesis"
       ? "Síntesis final"
       : `Ronda ${intervencion.ronda}/${RONDAS}`
 
   return (
-    <span className={cn("mb-1 block text-xs font-semibold", COLOR[autor.id])}>
+    <span
+      className={cn(
+        "mb-1 block text-xs font-semibold",
+        claro ? "text-violet-200" : COLOR[autor.id]
+      )}
+    >
       {autor.nombre} · {autor.modelo} · {papel} · {momento}
       {cambioEstilo && (
         <span className="ml-2 rounded-full bg-violet-600/10 px-2 py-0.5 text-[10px] text-violet-800">
@@ -604,7 +624,7 @@ function TarjetaIntervencion({
       >
         <Cabecera autor={autor} intervencion={intervencion} />
         <h3 className="mb-3 text-lg font-bold text-violet-800">
-          Conclusión de la moderadora
+          Conclusión del moderador
         </h3>
         {sintesis ? (
           <dl className="flex flex-col gap-3">
@@ -628,28 +648,39 @@ function TarjetaIntervencion({
         autor={autor}
         intervencion={intervencion}
         cambioEstilo={cambioEstilo}
+        claro={BOCADILLO[autor.id].oscuro}
       />
       {intervencion.content}
     </Bocadillo>
   )
 }
 
-// Colores de los bocadillos: borde del color de cada participante. La
-// moderadora lleva además fondo violeta para distinguir la moderación.
-const BOCADILLO: Record<Participante["id"], { borde: string; fondo: string }> =
-  {
-    pipo: { borde: "#f59e0b", fondo: "#fffdf8" },
-    facundo: { borde: "#3b82f6", fondo: "#fbfcff" },
-    mistri: { borde: "#8b5cf6", fondo: "#f5f0ff" },
-  }
+// Colores de los bocadillos: borde del color de cada participante. El
+// moderador va en índigo oscuro con texto blanco (a juego con su skin galaxia)
+// para que la moderación no se confunda con los debatientes ni con el panel.
+const BOCADILLO: Record<
+  Participante["id"],
+  { borde: string; fondo: string; cola: string; oscuro?: boolean }
+> = {
+  mistral: { borde: "#f59e0b", fondo: "#fffdf8", cola: "#fffdf8" },
+  openai: { borde: "#3b82f6", fondo: "#fbfcff", cola: "#fbfcff" },
+  deepseek: {
+    borde: "#a78bfa",
+    fondo: "linear-gradient(135deg, #43358a 0%, #2f2a6e 100%)",
+    cola: "#3a3080",
+    oscuro: true,
+  },
+}
 
-// Bocadillo de cómic con una cola que sale hacia la boca del avatar: a la
-// izquierda para Dr. Pipo y Mistri, a la derecha para Don Facundo.
+// Bocadillo de cómic con una cola que sale hacia la cara del avatar: a la
+// izquierda para Dr. Mistri y David Seco, a la derecha para Ailvaro. Mientras el
+// mensaje se está escribiendo el bocadillo es bajito, así que va sin cola.
 function Bocadillo({
   autor,
   fondo,
   colaFondo,
   discontinuo,
+  cola = true,
   className,
   children,
 }: {
@@ -657,24 +688,32 @@ function Bocadillo({
   fondo?: string
   colaFondo?: string
   discontinuo?: boolean
+  cola?: boolean
   className?: string
   children: React.ReactNode
 }) {
   const colores = BOCADILLO[autor.id]
+  // Si se le pasa otro fondo (síntesis, turno en curso) vuelve al texto oscuro.
+  const oscuro = colores.oscuro && !fondo
   return (
     <div
       className={cn(
-        "relative rounded-[1.75rem] border-[2.5px] px-5 py-3 text-slate-800 shadow-[4px_5px_0_rgba(59,51,85,0.14),-6px_-6px_14px_rgba(255,255,255,0.85)]",
+        "relative rounded-[1.75rem] border-[2.5px] px-5 py-3 shadow-[4px_5px_0_rgba(59,51,85,0.14),-6px_-6px_14px_rgba(255,255,255,0.85)]",
+        oscuro ? "text-white" : "text-slate-800",
         discontinuo && "border-dashed",
+        // Altura mínima para que la cola nunca sobresalga por arriba.
+        cola && "min-h-[72px] sm:min-h-[84px]",
         className
       )}
       style={{ borderColor: colores.borde, background: fondo ?? colores.fondo }}
     >
-      <Cola
-        lado={autor === FACUNDO ? "derecha" : "izquierda"}
-        borde={colores.borde}
-        fondo={colaFondo ?? fondo ?? colores.fondo}
-      />
+      {cola && (
+        <Cola
+          lado={autor === OPENAI ? "derecha" : "izquierda"}
+          borde={colores.borde}
+          fondo={colaFondo ?? fondo ?? colores.cola}
+        />
+      )}
       {children}
     </div>
   )
@@ -698,7 +737,7 @@ function Cola({
       height="26"
       viewBox="0 0 30 26"
       className={cn(
-        "pointer-events-none absolute bottom-[20px] drop-shadow-[2px_3px_0_rgba(59,51,85,0.12)] sm:bottom-[28px]",
+        "pointer-events-none absolute bottom-[24px] drop-shadow-[2px_3px_0_rgba(59,51,85,0.12)] sm:bottom-[32px]",
         lado === "izquierda" ? "-left-[27px]" : "-right-[27px] -scale-x-100"
       )}
     >
@@ -728,7 +767,7 @@ function Apartado({ titulo, texto }: { titulo: string; texto: string }) {
 function TurnoActual({ turno }: { turno: TurnoEnCurso }) {
   const { autor } = turno
   const accion =
-    autor === MISTRI
+    autor === DEEPSEEK
       ? turno.texto
         ? "escribiendo"
         : "razonando"
@@ -753,7 +792,7 @@ function TurnoActual({ turno }: { turno: TurnoEnCurso }) {
       cadaMs={CICLO_ESCRIBIENDO_MS}
       ancha={turno.tipo === "sintesis"}
     >
-      <Bocadillo autor={autor} discontinuo fondo="#fbf9ff">
+      <Bocadillo autor={autor} discontinuo cola={false} fondo="#fbf9ff">
         <div aria-live="polite" className="flex flex-col gap-2 text-slate-700">
           <p className="flex items-center gap-2 text-sm">
             <span className="size-2 animate-pulse rounded-full bg-violet-600" />
